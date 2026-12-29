@@ -1,0 +1,72 @@
+#!/usr/bin/env node
+const fs=require('node:fs'), path=require('node:path'), {chromium}=require('playwright')
+const markets={my:['MYR','RM'],th:['THB','฿'],vn:['VND','₫','đ']}
+const [cmd,file]=process.argv.slice(2)
+const root=path.join(require('os').homedir(),'.grab-cli')
+process.umask(0o077)
+function check(ok,msg){if(!ok)throw Error(msg)}
+function amount(s,c){
+ const m=s.trim().match(/^(MYR|RM|THB|฿|VND|₫|đ)?\s*([0-9.,]+)\s*(MYR|RM|THB|฿|VND|₫|đ)?$/)
+ check(m && !!m[1]!==!!m[3] && markets[c].includes(m[1]||m[3]),'币种不匹配')
+ check((c==='vn'?/^(?:\d+|\d{1,3}([.,])\d{3}(?:\1\d{3})*)$/:/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/).test(m[2]),'金额格式不明')
+ return Number(m[2].replace(c==='vn'?/[.,]/g:/,/g,''))
+}
+async function order(p,o,pay,dir){
+ const origin='https://food.grab.com/'+o.country+'/en/'
+ const verify=()=>check(p.url().startsWith(origin),'请检查所在地区或登录状态')
+ check(o.url.startsWith(origin+'restaurant/') && new URL(o.url).origin==='https://food.grab.com','请填写英文版餐厅链接')
+ const click=async l=>{verify();await l.click()}
+ const label=s=>p.getByText(s,{exact:true})
+ const button=name=>p.getByRole('button',{name})
+ await p.goto(o.url,{waitUntil:'domcontentloaded'})
+ await label(o.restaurant).waitFor({state:'visible'})
+ await click(label(o.item))
+ for(const option of o.options)await click(label(option))
+ await click(button(/^Add to (basket|cart|order)\b/i))
+ await click(p.getByText(/^(View (basket|cart)|Checkout|Check out|Go to checkout)\b/i))
+ const submit=button(/^(Place order|Place order and pay|Pay now)$/i)
+ await submit.waitFor({state:'visible'})
+ async function review(){
+  verify()
+  const read=async key=>(await p.locator(o.selectors[key]).innerText()).trim()
+  for(const k of ['restaurant','basket','address','payment']){
+   check(typeof o[k]==='string'&&o[k].trim() && await read(k)===o[k],k+' 不匹配')
+  }
+  check(o.basket.includes(o.item)&&!/^cash\b/i.test(o.payment),'请检查购物篮和线上付款方式')
+  const total=amount(await read('total'),o.country)
+  check(total>0&&Number.isFinite(o.limit)&&total<=o.limit,'超出预算或金额异常')
+  return total
+ }
+ const total=await review()
+ console.log(o.restaurant,o.basket,markets[o.country][0],total)
+ if(!pay)return console.log('已加购，未提交。再次执行前请清空购物篮。')
+ check(await review()===total,'总价变化')
+ const lock=path.join(dir,o.id+'.submitted')
+ fs.writeFileSync(lock,new Date().toISOString(),{flag:'wx'})
+ console.log('已锁定订单编号。若结果不明，请先查看 Grab 订单记录。')
+ await click(submit)
+ await p.getByText(/^(Order confirmed|Your order has been placed|Preparing your order)$/i).waitFor({timeout:60000})
+ console.log('页面显示订单已受理，请以 Grab 账单为准。')
+}
+async function main(){
+ if(!['login','preview','pay'].includes(cmd)||!file)return console.log('grab login my|th|vn  /  grab preview order.json  /  grab pay order.json')
+ const o=cmd==='login'?{country:file}:JSON.parse(fs.readFileSync(file,'utf8'))
+ check(Object.hasOwn(markets,o.country),'地区必须为 my/th/vn')
+ fs.mkdirSync(root,{recursive:true,mode:0o700})
+ if(cmd!=='login'){
+  check(typeof o.id==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(o.id),'订单编号无效')
+  check(!fs.existsSync(path.join(root,o.id+'.submitted')),'编号已提交或结果未知，请查订单记录')
+ }
+ const ctx=await chromium.launchPersistentContext(path.join(root,o.country),{channel:'chrome',headless:false})
+ try{
+  const p=ctx.pages()[0]||await ctx.newPage()
+  p.setDefaultTimeout(15000)
+  if(cmd==='login'){
+   await p.goto('https://food.grab.com/'+o.country+'/en/')
+   console.log('登录并设置地址，完成后关闭浏览器')
+   await new Promise(resolve=>ctx.once('close',resolve))
+  }else await order(p,o,cmd==='pay',root)
+ }finally{await ctx.close()}
+}
+module.exports={order,amount}
+if(require.main===module)main().catch(e=>{console.error(e.message);process.exitCode=1})

@@ -1,0 +1,10 @@
+# Using grab-cli
+
+Run from the repository root with Node.js, Google Chrome and a graphical desktop. Install with `npm ci`. Run `npm test` for isolated browser tests with mocked pages. No login is needed for tests.
+
+- Read README.md before live use. Live checkout is experimental. The selectors in order.example.json are mock values.
+- Use `./grab login my`, `th` or `vn` for interactive sign-in by the account owner. Never collect credentials, OTPs or card numbers. Keep ~/.grab-cli and real order files private.
+- Start with a verified empty cart. Use a trusted local order.json with an exact basket, address, saved payment label and spending limit in local currency.
+- `./grab preview order.json` modifies the live cart. Clear it before a separate pay run. Do not chain preview and pay.
+- `./grab pay order.json` can charge immediately. Run only for an authorized purchase within the user's limits. Keep the same unique id for the same purchase intent.
+- A nonzero exit after submission may still mean a charge. Stop and check Grab order history. Never retry automatically, change IDs to bypass locks or delete submission records. A success message indicates order acceptance, not payment settlement.

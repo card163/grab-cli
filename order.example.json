@@ -1,0 +1,7 @@
+{
+ "id":"lunch-001","country":"my","limit":25,
+ "url":"https://food.grab.com/my/en/restaurant/REPLACE",
+ "restaurant":"Example Kitchen","item":"Chicken Rice","options":[],
+ "basket":"1 x Chicken Rice","address":"Example Address","payment":"Visa •• 1234",
+ "selectors":{"restaurant":"#restaurant","basket":"#basket","address":"#address","payment":"#payment","total":"#total"}
+}
