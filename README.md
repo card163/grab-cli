@@ -15,3 +15,9 @@
 运行 `./grab location my 3.1390 101.6869`（吉隆坡示例，先纬度后经度）。地区可选 my、th、vn。再次设置会覆盖该地区的值。使用 `./grab location my clear` 清除本地设置。坐标参数可能留在终端历史中。
 
 login、preview、pay 会按国家读取 ~/.grab-cli/<国家代码>.location.json，仅向 https://food.grab.com 自动授予定位权限。未配置时保留原流程。网站需要主动请求定位才能读取坐标。换地点后请在 login 中重新选择配送地址，并更新订单的 address。清除坐标不会删除 Grab 账户中的地址。
+
+## 根据坐标查找候选配送地址
+
+设置坐标后运行 `./grab address my`（也支持 th、vn）。仅此命令会将该地区保存的经纬度发送至 Photon 公共服务。按需单次查询，避免批量调用。结果为 JSON，candidate 可用于在 Grab 搜索地址，nearby 是附近地标，distanceMeters 为地图点距离，hasHouseNumber 表示是否含门牌。国家不符或距离超过 250 米时停止。
+
+结果未经 Grab 验证，不会覆盖订单或修改账户。请核对地图落点、楼栋、入口和房号，再使用结账页实际显示的地址。数据来自 [Photon](https://photon.komoot.io/) / [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)。

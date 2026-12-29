@@ -58,6 +58,14 @@ async function locate(ctx,point){
  await ctx.grantPermissions(['geolocation'],{origin:'https://food.grab.com'})
 }
 async function main(){
+ if(cmd==='address'){
+  check(Object.hasOwn(markets,file),'用法 grab address my|th|vn')
+  const dest=path.join(root,file+'.location.json')
+  check(fs.existsSync(dest),'请先使用 grab location 设置坐标')
+  const saved=JSON.parse(fs.readFileSync(dest,'utf8'))
+  const result=await require('./address.cjs')(file,coordinates(saved.latitude,saved.longitude))
+  return console.log(JSON.stringify(result,null,2))
+ }
  if(cmd==='location'){
   check(Object.hasOwn(markets,file),'地区必须为 my/th/vn')
   const dest=path.join(root,file+'.location.json')
@@ -74,7 +82,7 @@ async function main(){
   fs.renameSync(tmp,dest)
   return console.log(file,'已保存本地坐标')
  }
- if(!['login','preview','pay'].includes(cmd)||!file)return console.log('grab location my|th|vn 纬度 经度  /  grab login my|th|vn  /  grab preview order.json  /  grab pay order.json')
+ if(!['login','preview','pay'].includes(cmd)||!file)return console.log('grab location my|th|vn 纬度 经度  /  grab address my|th|vn  /  grab login my|th|vn  /  grab preview order.json  /  grab pay order.json')
  const o=cmd==='login'?{country:file}:JSON.parse(fs.readFileSync(file,'utf8'))
  check(typeof o.country==='string'&&Object.hasOwn(markets,o.country),'地区必须为 my/th/vn')
  fs.mkdirSync(root,{recursive:true,mode:0o700})

@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "GrabFood browser checkout prototype for MY, TH and VN",
   "scripts": {
-    "test": "node test.cjs && node location.test.cjs"
+    "test": "node address.test.cjs && node test.cjs && node location.test.cjs"
   },
   "keywords": [],
   "author": "",
