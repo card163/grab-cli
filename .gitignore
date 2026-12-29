@@ -4,3 +4,4 @@ order*.json
 
 .env*
 *.submitted
+*.location.json

@@ -8,3 +8,5 @@ Run from the repository root with Node.js, Google Chrome and a graphical desktop
 - `./grab preview order.json` modifies the live cart. Clear it before a separate pay run. Do not chain preview and pay.
 - `./grab pay order.json` can charge immediately. Run only for an authorized purchase within the user's limits. Keep the same unique id for the same purchase intent.
 - A nonzero exit after submission may still mean a charge. Stop and check Grab order history. Never retry automatically, change IDs to bypass locks or delete submission records. A success message indicates order acceptance, not payment settlement.
+
+Use `./grab location <my|th|vn> <latitude> <longitude>` once per destination, with user-provided coordinates. The latest point per country is reused locally. Do not log coordinates or commit location files. Use `./grab location <country> clear` to remove the override. Geolocation does not select the delivery address. Check the actual address after moving.

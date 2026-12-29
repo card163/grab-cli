@@ -48,17 +48,49 @@ async function order(p,o,pay,dir){
  await p.getByText(/^(Order confirmed|Your order has been placed|Preparing your order)$/i).waitFor({timeout:60000})
  console.log('页面显示订单已受理，请以 Grab 账单为准。')
 }
+function coordinates(latitude,longitude){
+ check(Number.isFinite(latitude)&&Math.abs(latitude)<=90&&Number.isFinite(longitude)&&Math.abs(longitude)<=180,'纬度应为 -90 到 90，经度应为 -180 到 180')
+ return {latitude,longitude}
+}
+async function locate(ctx,point){
+ if(!point)return
+ await ctx.setGeolocation(point)
+ await ctx.grantPermissions(['geolocation'],{origin:'https://food.grab.com'})
+}
 async function main(){
- if(!['login','preview','pay'].includes(cmd)||!file)return console.log('grab login my|th|vn  /  grab preview order.json  /  grab pay order.json')
+ if(cmd==='location'){
+  check(Object.hasOwn(markets,file),'地区必须为 my/th/vn')
+  const dest=path.join(root,file+'.location.json')
+  const args=process.argv.slice(4)
+  if(args.length===1&&args[0]==='clear'){
+   fs.rmSync(dest,{force:true})
+   return console.log(file,'已清除本地坐标')
+  }
+  check(args.length===2&&args.every(v=>/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(v)),'用法 grab location my|th|vn 纬度 经度')
+  const point=coordinates(...args.map(Number))
+  fs.mkdirSync(root,{recursive:true,mode:0o700})
+  const tmp=dest+'.'+process.pid
+  fs.writeFileSync(tmp,JSON.stringify(point),{flag:'wx',mode:0o600})
+  fs.renameSync(tmp,dest)
+  return console.log(file,'已保存本地坐标')
+ }
+ if(!['login','preview','pay'].includes(cmd)||!file)return console.log('grab location my|th|vn 纬度 经度  /  grab login my|th|vn  /  grab preview order.json  /  grab pay order.json')
  const o=cmd==='login'?{country:file}:JSON.parse(fs.readFileSync(file,'utf8'))
- check(Object.hasOwn(markets,o.country),'地区必须为 my/th/vn')
+ check(typeof o.country==='string'&&Object.hasOwn(markets,o.country),'地区必须为 my/th/vn')
  fs.mkdirSync(root,{recursive:true,mode:0o700})
  if(cmd!=='login'){
   check(typeof o.id==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(o.id),'订单编号无效')
   check(!fs.existsSync(path.join(root,o.id+'.submitted')),'编号已提交或结果未知，请查订单记录')
  }
+ const dest=path.join(root,o.country+'.location.json')
+ let point
+ if(fs.existsSync(dest)){
+  const saved=JSON.parse(fs.readFileSync(dest,'utf8'))
+  point=coordinates(saved.latitude,saved.longitude)
+ }
  const ctx=await chromium.launchPersistentContext(path.join(root,o.country),{channel:'chrome',headless:false})
  try{
+  await locate(ctx,point)
   const p=ctx.pages()[0]||await ctx.newPage()
   p.setDefaultTimeout(15000)
   if(cmd==='login'){
@@ -68,5 +100,5 @@ async function main(){
   }else await order(p,o,cmd==='pay',root)
  }finally{await ctx.close()}
 }
-module.exports={order,amount}
+module.exports={order,amount,locate}
 if(require.main===module)main().catch(e=>{console.error(e.message);process.exitCode=1})
